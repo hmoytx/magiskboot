@@ -1,0 +1,43 @@
+name: macOS Build (Intel, for macOS 12+)
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+jobs:
+  build:
+    runs-on: macos-12          # Intel 芯片的 macOS 环境
+
+    steps:
+      - name: Checkout code & submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Install build tools
+        run: |
+          brew install make
+
+      - name: Build magiskboot for macOS
+        run: |
+          # 使用 Homebrew 安装的 GNU make，避免 BSD make 兼容问题
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+
+          # 关键：覆盖 Makefile 中的变量，强制生成 macOS 本地程序
+          make \
+            SVB_MINGW=0 \
+            CROSS_COMPILE= \
+            CC=clang \
+            CXX=clang++ \
+            MACOSX_DEPLOYMENT_TARGET=12.0 \
+            CFLAGS="-mmacosx-version-min=12.0 -arch x86_64" \
+            LDFLAGS="-mmacosx-version-min=12.0 -arch x86_64" \
+            SH=sh
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: magiskboot-macos12-intel
+          path: out/magiskboot   # 注意：macOS 下没有 .exe 扩展名
